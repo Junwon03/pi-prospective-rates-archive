@@ -1,0 +1,39 @@
+name: Treasury archive health
+on:
+  schedule:
+    - cron: '47 22 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      endsWith(github.repository, '/pi-prospective-rates-archive') &&
+      (vars.RATES_MODE == 'pilot' || vars.RATES_MODE == 'official') &&
+      (github.event_name != 'schedule' || vars.RATES_SCHEDULE_FROM_ET != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      RATES_MODE: ${{ vars.RATES_MODE }}
+      RATES_SCHEDULE_FROM_ET: ${{ vars.RATES_SCHEDULE_FROM_ET }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ vars.RATES_MODE == 'official' && vars.RATES_OFFICIAL_REF || github.sha }}
+          path: code
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: archive-data
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - name: Verify files, receipts, freshness, and expected runs
+        working-directory: code
+        run: python -m rates_archive health --data ../data --phase "$RATES_MODE"

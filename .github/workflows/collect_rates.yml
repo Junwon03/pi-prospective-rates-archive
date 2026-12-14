@@ -1,0 +1,116 @@
+name: Collect Treasury rates
+on:
+  schedule:
+    - cron: '17 18 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  capture:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      endsWith(github.repository, '/pi-prospective-rates-archive') &&
+      (vars.RATES_MODE == 'pilot' || vars.RATES_MODE == 'official') &&
+      (github.event_name != 'schedule' || vars.RATES_SCHEDULE_FROM_ET != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha256: ${{ steps.capture.outputs.sha256 }}
+      transport_status: ${{ steps.capture.outputs.transport_status }}
+      source_attempt: ${{ steps.capture.outputs.source_attempt }}
+    env:
+      RATES_MODE: ${{ vars.RATES_MODE }}
+      RATES_SCHEDULE_FROM_ET: ${{ vars.RATES_SCHEDULE_FROM_ET }}
+      RATES_OFFICIAL_REF: ${{ vars.RATES_OFFICIAL_REF }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ vars.RATES_MODE == 'official' && vars.RATES_OFFICIAL_REF || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - id: window
+        name: Determine capture window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          python - "$created" <<'PY'
+          import os
+          import sys
+          from datetime import date, datetime
+          from rates_archive.protocol import UTC, capture_window, read_utc
+
+          raw_start = os.environ.get("RATES_SCHEDULE_FROM_ET")
+          schedule_from = date.fromisoformat(raw_start) if raw_start else None
+          eligible = capture_window(
+              os.environ["GITHUB_EVENT_NAME"], read_utc(sys.argv[1]), datetime.now(UTC),
+              os.environ["RATES_MODE"], schedule_from,
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"created={sys.argv[1]}\n")
+              if eligible is not None:
+                  output.write("eligible=true\n")
+              else:
+                  print("Outside the enabled phase or schedule. No API request made.")
+          PY
+      - id: capture
+        name: Collect and finalize source files
+        if: steps.window.outputs.eligible == 'true'
+        env:
+          RATES_FRED_API_KEY: ${{ secrets.RATES_FRED_API_KEY }}
+          CREATED_AT: ${{ steps.window.outputs.created }}
+        run: |
+          python -m rates_archive capture --phase "$RATES_MODE" --created-at "$CREATED_AT" --output capture.zip
+          printf 'source_attempt=%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          {
+            printf 'Capture artifact: rates-capture-%s-%s\n\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            sha256sum capture.zip
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve capture before attempting Git publication
+        if: steps.capture.outputs.sha256 != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: rates-capture-${{ github.run_id }}-${{ github.run_attempt }}
+          path: capture.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: capture
+    if: needs.capture.outputs.sha256 != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    concurrency:
+      group: rates-archive-data-writer
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: rates-capture-${{ github.run_id }}-${{ needs.capture.outputs.source_attempt }}
+          path: captured
+      - name: Publish and record remote confirmation
+        env:
+          CAPTURE_SHA256: ${{ needs.capture.outputs.sha256 }}
+          SOURCE_ATTEMPT: ${{ needs.capture.outputs.source_attempt }}
+        run: |
+          python -m rates_archive publish --artifact captured/capture.zip --sha256 "$CAPTURE_SHA256" \
+            --source-run "$GITHUB_RUN_ID" --source-attempt "$SOURCE_ATTEMPT"
+      - name: Report unresolved upstream failures after saving evidence
+        if: needs.capture.outputs.transport_status != 'complete'
+        run: |
+          printf '%s\n' 'Some FRED requests failed. Available data and failure details have been archived.'
+          exit 1

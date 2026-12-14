@@ -1,0 +1,22 @@
+date,market,reason
+2026-12-24,early_close,Christmas Eve
+2026-12-25,closed,Christmas
+2026-12-31,early_close,New Year's Eve
+2027-01-01,closed,New Year's Day
+2027-01-18,closed,Martin Luther King Jr. Day
+2027-02-15,closed,Presidents Day
+2027-03-25,early_close,Before Good Friday
+2027-03-26,closed,Good Friday
+2027-05-28,early_close,Before Memorial Day
+2027-05-31,closed,Memorial Day
+2027-06-18,closed,Juneteenth observed
+2027-07-02,early_close,Before Independence Day
+2027-07-05,closed,Independence Day observed
+2027-09-06,closed,Labor Day
+2027-10-11,closed,Columbus Day
+2027-11-11,closed,Veterans Day
+2027-11-25,closed,Thanksgiving
+2027-11-26,early_close,After Thanksgiving
+2027-12-23,early_close,Before Christmas
+2027-12-24,closed,Christmas observed
+2027-12-31,early_close,New Year's Eve

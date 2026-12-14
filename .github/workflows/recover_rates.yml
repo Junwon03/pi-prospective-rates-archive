@@ -1,0 +1,64 @@
+name: Recover a saved Treasury capture
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Original collection workflow run ID
+        required: true
+        type: string
+      source_attempt:
+        description: Original collection workflow attempt
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of capture.zip from the original capture job summary
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  recover:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      endsWith(github.repository, '/pi-prospective-rates-archive') &&
+      (vars.RATES_MODE == 'pilot' || vars.RATES_MODE == 'official')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: rates-archive-data-writer
+      cancel-in-progress: false
+      queue: max
+    env:
+      SOURCE_RUN: ${{ inputs.source_run }}
+      SOURCE_ATTEMPT: ${{ inputs.source_attempt }}
+      CAPTURE_SHA256: ${{ inputs.sha256 }}
+    steps:
+      - name: Check source run and digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$CAPTURE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg repository "$GITHUB_REPOSITORY" \
+            '(.path | split("@")[0]) == ".github/workflows/collect_rates.yml" and .head_branch == "main" and
+            .head_repository.full_name == $repository and .status == "completed"' > /dev/null
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: rates-capture-${{ inputs.source_run }}-${{ inputs.source_attempt }}
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+          path: captured
+      - name: Republish original bytes without contacting FRED
+        run: |
+          python -m rates_archive publish --artifact captured/capture.zip --sha256 "$CAPTURE_SHA256" \
+            --source-run "$SOURCE_RUN" --source-attempt "$SOURCE_ATTEMPT"

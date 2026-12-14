@@ -1,0 +1,10 @@
+{
+  "version": "rates-collection-v1",
+  "timezone": "America/New_York",
+  "pilot_start": "2026-12-14",
+  "effective_date": "2027-01-01",
+  "official_observation_start": "2027-01-04",
+  "scheduled_time": "18:17",
+  "lookback_calendar_days": 14,
+  "series": ["DGS1MO", "DGS3MO", "DGS6MO", "DGS1", "DGS2", "DGS5", "DGS10"]
+}
