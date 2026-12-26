@@ -1,0 +1,89 @@
+{
+  "calendar_sha256": "d09fdae49a8194f3b45d012faf496e5aa37e3f9394f0b5401cb1455e60bfd131",
+  "code_commit": "137aa1894575b7255160242128f6ea11ca95e82e",
+  "endpoint": "https://api.stlouisfed.org/fred/series/observations",
+  "github_run_attempt": "1",
+  "github_run_created_at_utc": "2026-12-26T03:05:02Z",
+  "github_run_id": "51887927747",
+  "market_status": "closed",
+  "observation_end": "2026-12-25",
+  "observation_start": "2026-12-12",
+  "operation_date_et": "2026-12-25",
+  "phase": "pilot",
+  "protocol_sha256": "d8f27790d29a7dc512c2b60a51a61124d6e95f448991a96b93e8a12208f092de",
+  "protocol_version": "rates-collection-v1",
+  "provider": "FRED",
+  "request": {
+    "file_type": "json",
+    "output_type": 1,
+    "realtime_policy": "FRED response as retrieved",
+    "units": "lin"
+  },
+  "run_id": "51887927747-1",
+  "scheduled_at_utc": "2026-12-25T23:17:00Z",
+  "schema_version": 1,
+  "series": [
+    "DGS1MO",
+    "DGS3MO",
+    "DGS6MO",
+    "DGS1",
+    "DGS2",
+    "DGS5",
+    "DGS10"
+  ],
+  "series_results": {
+    "DGS1": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:12.673683Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS10": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:13.613878Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS1MO": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:11.970663Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS2": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:13.095859Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS3MO": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:12.235548Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS5": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:13.331239Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    },
+    "DGS6MO": {
+      "attempts": 1,
+      "received_at_utc": "2026-12-26T03:05:12.443936Z",
+      "result": "ok",
+      "row_count": 7,
+      "target_status": "market_closed"
+    }
+  },
+  "snapshot_ready_at_utc": "2026-12-26T03:05:13.614152Z",
+  "started_at_utc": "2026-12-26T03:05:11.464916Z",
+  "transport_status": "complete",
+  "trigger": "schedule"
+}
